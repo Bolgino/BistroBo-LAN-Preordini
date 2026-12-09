@@ -263,8 +263,11 @@
                 // --- 1. SCOPRIAMO QUALI REPARTI SONO REALMENTE COINVOLTI NELL'ORDINE ---
                 // Se un reparto non ha piatti associati in questo specifico ordine, rimarrà "false"
                 let repartiReali = { cucina: false, bere: false, snack: false, extra1: false, extra2: false, extra3: false };
-                
-                if (comandaData.piatti) {
+                // BUG-45: le comande nuove dicono quali reparti le preparano davvero (dopo i dirottamenti)
+                const coinvolti = Array.isArray(comandaData.repartiCoinvolti) ? comandaData.repartiCoinvolti : null;
+                if (coinvolti) coinvolti.forEach(r => { if (r in repartiReali) repartiReali[r] = true; });
+
+                if (!coinvolti && comandaData.piatti) {
                     comandaData.piatti.forEach(p => {
                         function segnaReparto(cat, tipo, nomePiatto) {
                             cat = (cat || "").toLowerCase();
@@ -275,7 +278,7 @@
                             else if (cat === "extra1" || tipo === "extra1" || cat === "risto") repartiReali.extra1 = true;
                             else if (cat === "extra2" || tipo === "extra2") repartiReali.extra2 = true;
                             else if (cat === "extra3" || tipo === "extra3") repartiReali.extra3 = true;
-                            else if (cat === "snack" || cat.includes("fritti") || tipo === "snack" || nomePiatto.includes("patatine") || nomePiatto.includes("fritto")) repartiReali.snack = true;
+                            else if (cat === "snack" || cat.includes("fritti") || tipo === "snack") repartiReali.snack = true; // BUG-24: niente regola sul nome
                             else if (cat !== "servizio") repartiReali.cucina = true; // Tutto il resto è cucina
                         }
                         
@@ -286,6 +289,10 @@
                         }
                     });
                 }
+
+                // BUG-45: un reparto che sta ancora lavorando la comanda va mostrato anche se la categoria dice altro
+                [["cucina", "statoCucina"], ["bere", "statoBere"], ["snack", "statoSnack"], ["extra1", "statoExtra1"], ["extra2", "statoExtra2"], ["extra3", "statoExtra3"]]
+                    .forEach(([r, k]) => { if (comandaData[k] === "da fare" || comandaData[k] === "in elaborazione") repartiReali[r] = true; });
 
                 // --- 2. GENERIAMO L'HTML SOLO PER I REPARTI CHE HANNO PIATTI ---
                 let htmlContent = "";
